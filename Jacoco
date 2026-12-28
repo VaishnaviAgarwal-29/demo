@@ -13,3 +13,26 @@
                     </execution>
                 </executions>
             </plugin>
+
+
+
+
+
+
+
+
+
+
+
+
+web.config mein BUILTIN\Administrators ke paas FullControl hai, isliye file permissions problem nahi hain. Asli wajah yeh hai ki web.config ke andar <location path="." inheritInChildApplications="false"> laga hua hai, aur New-WebHandler site-level config overwrite karte waqt \\?\C:\inetpub\App1\web.config par fail ho raha hai.
+Sabse aasan aur seedha fix yeh hai ki web.config ko clean .NET 8 format mein directly overwrite kar dein (pehle backup bana lein):
+ 1. web.config ka backup lo aur clean file likho
+   Admin PowerShell
+   Yeh ek command chalao:
+   Copy-Item "C:\inetpub\App1\web.config" "C:\inetpub\App1\web.config.bak"; @'<?xml version="1.0" encoding="utf-8"?><configuration><location path="." inheritInChildApplications="false"><system.webServer><handlers><add name="aspNetCore" path="*" verb="*" modules="AspNetCoreModuleV2" resourceType="Unspecified" /></handlers><aspNetCore processPath="dotnet" arguments=".\MyApp.dll" stdoutLogEnabled="true" stdoutLogFile=".\logs\stdout" hostingModel="InProcess" /></system.webServer></location></configuration>'@ | Set-Content -Path "C:\inetpub\App1\web.config" -Encoding UTF8
+   Verification: Koi error na aaye aur C:\inetpub\App1\web.config.bak ban jaye.
+ 2. AppPool recycle karke test karo
+   Admin PowerShell
+   C:\Windows\System32\inetsrv\appcmd.exe recycle apppool /apppool.name:"APP1_Pool" chalao, phir browser mein http://localhost:8080/swagger refresh karo.
+   Verification: 404.0 ke bajay Swagger UI ya API response (ya 500.30 / 502.5 startup log) aana chahiye.
